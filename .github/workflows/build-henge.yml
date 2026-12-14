@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     steps:
-      - name: Check out Henge (this fork)
+      - name: Check out Henge
         uses: actions/checkout@v4
         with:
           path: Henge
@@ -21,7 +21,12 @@ jobs:
         with:
           repository: Leviidev/Husk
           path: Husk
-      - name: Cache Husk's sources and prebuilt iOS pieces
+      - name: Check out StikJIT source
+        uses: actions/checkout@v4
+        with:
+          repository: StikDebug/StikJIT
+          path: StikJIT
+      - name: Cache Husk sources and build outputs
         uses: actions/cache@v4
         with:
           path: |
@@ -33,44 +38,39 @@ jobs:
           set -euxo pipefail
           brew install xcodegen meson ninja pkg-config
           rustup target add aarch64-apple-ios || true
-      - name: Fetch Husk's third-party sources
+      - name: Fetch Husk sources
         working-directory: Husk
         run: bash scripts/fetch_sources.sh
-      - name: Build the iOS libraries Henge needs
+      - name: Build iOS libraries
         working-directory: Husk
         run: bash scripts/build_ios.sh libffi glib libslirp
-      - name: Build Husk's on-device pairing library
+      - name: Build Husk pairing library
         working-directory: Husk
         run: bash scripts/build_rppairing_ios.sh
-      - name: Copy prebuilt deps into Henge
+      - name: Build StikJIT XCFramework with Xcode 16 toolchain
+        working-directory: StikJIT
+        run: |
+          set -euxo pipefail
+          xcodegen generate
+          xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=YES CODE_SIGNING_ALLOWED=NO
+          xcodebuild -create-xcframework -framework build/StikJIT.xcarchive/Products/Library/Frameworks/StikJIT.framework -output StikJIT.xcframework
+          rm -rf ../Husk/src/app/Frameworks/StikJIT.xcframework
+          ditto StikJIT.xcframework ../Husk/src/app/Frameworks/StikJIT.xcframework
+      - name: Copy dependencies into Henge
         working-directory: Henge
         run: zsh ios/scripts/fetch_deps.sh
-
-      # This build's binary is fine on iOS, but its Swift 6.4 module interface
-      # cannot be imported by Xcode 16.4 / Swift 6.1. Build the extension against
-      # the stable Objective-C header to avoid parsing that interface.
-
-      - name: Build the restore stack (libirecovery, usbmuxd, idevicerestore)
+      - name: Build restore stack
         working-directory: Henge
         run: zsh tools/build_ios_restore.sh
-      - name: Build the engine
+      - name: Build engine
         working-directory: Henge
         run: make ios-lib
-      - name: Package Henge.ipa
+      - name: Package SideStore IPA
         working-directory: Henge
         run: zsh ios/scripts/package_ipa.sh
-      - name: Upload Henge.ipa
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Henge-ipa-${{ github.sha }}
+          name: Henge-AutoStart-128GiB
           path: /Users/runner/Desktop/Henge.ipa
-          if-no-files-found: error
-      - name: Package Henge.tipa
-        working-directory: Henge
-        run: zsh ios/scripts/package_ipa.sh --trollstore
-      - name: Upload Henge.tipa
-        uses: actions/upload-artifact@v4
-        with:
-          name: Henge-tipa-${{ github.sha }}
-          path: /Users/runner/Desktop/Henge.tipa
           if-no-files-found: error
