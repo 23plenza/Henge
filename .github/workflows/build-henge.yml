@@ -11,6 +11,9 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 120
+    concurrency:
+      group: henge-ipa-main
+      cancel-in-progress: false
     steps:
       - name: Check out Henge
         uses: actions/checkout@v4
