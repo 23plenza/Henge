@@ -10,6 +10,7 @@ struct HengeApp: App {
     init() {
         // Order matters: HengeLog takes over stderr, so the engine's and the JIT
         // allocator's first lines land in Documents/henge.log too.
+        _ = ColdLaunch.deadline
         HengeLog.start()
         HengeLog.log("boot", "address space: \(henge_largest_reservation_gb()) GB can be reserved in one piece")
         EngineTuning.apply()
@@ -35,7 +36,14 @@ struct HengeApp: App {
     }
 }
 
+@MainActor
+private enum ColdLaunch {
+    static let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+    static var claimed = false
+}
+
 struct RootView: View {
+
     enum Tab: Hashable { case macs, install, settings }
 
     @ObservedObject private var machines = Machines.shared
@@ -48,7 +56,10 @@ struct RootView: View {
     var body: some View {
         ZStack {
             TabView(selection: $tab) {
-                HomeView(running: $running, tab: $tab)
+                HomeView(running: Binding(get: { running }, set: { mac in
+                    if mac != nil { ColdLaunch.claimed = true }
+                    running = mac
+                }), tab: $tab)
                     .tabItem { Label("Macs", systemImage: "macwindow") }
                     .tag(Tab.macs)
                 InstallView()
@@ -88,6 +99,22 @@ struct RootView: View {
                 do { try await Task.sleep(nanoseconds: 100_000_000) }
                 catch { return } // going into the background cancels this wait
             }
+        }
+        .task(id: scenePhase) { @MainActor in
+            guard scenePhase == .active, !Autopilot.enabled else { return }
+            do {
+                try await ContinuousClock().sleep(until: ColdLaunch.deadline)
+                while !Task.isCancelled && !ColdLaunch.claimed {
+                    if running == nil, !Installer.shared.busy, !Device.chipTooOld,
+                       henge_vm_can_start() != 0, JITBootstrap.ready,
+                       let mac = machines.all.max(by: { ($0.lastUsed ?? $0.added) < ($1.lastUsed ?? $1.added) }) {
+                        ColdLaunch.claimed = true
+                        running = mac
+                        return
+                    }
+                    try await Task.sleep(for: .seconds(1))
+                }
+            } catch { return }
         }
         .onChange(of: jit.attachGeneration) { _ in JITBootstrap.prewarm() } // the built-in helper attached
         .task { // testing only: HENGE_AUTOPILOT
