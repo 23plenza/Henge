@@ -13,8 +13,10 @@
 
 name: Build Henge IPA
 
-# Manual only (Actions tab > Build Henge IPA > Run workflow): pushes to main don't build an IPA.
+# Build on commits and allow manual runs.
 on:
+  push:
+    branches: [main]
   workflow_dispatch: {}
 
 env:
