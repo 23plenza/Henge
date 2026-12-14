@@ -9,7 +9,7 @@ env:
   IOS_DEPS: ${{ github.workspace }}/Husk/build/ios-arm64/sysroot
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - name: Check out Henge (this fork)
@@ -45,6 +45,11 @@ jobs:
       - name: Copy prebuilt deps into Henge
         working-directory: Henge
         run: zsh ios/scripts/fetch_deps.sh
+
+      # This build's binary is fine on iOS, but its Swift 6.4 module interface
+      # cannot be imported by Xcode 16.4 / Swift 6.1. Build the extension against
+      # the stable Objective-C header to avoid parsing that interface.
+
       - name: Build the restore stack (libirecovery, usbmuxd, idevicerestore)
         working-directory: Henge
         run: zsh tools/build_ios_restore.sh
