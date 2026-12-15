@@ -18,6 +18,7 @@ on:
   workflow_dispatch: {}
 
 env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
   HUSK: ${{ github.workspace }}/Husk
   # The Makefile takes its slirp headers from IOS_DEPS, not HUSK:
   #   IOS_DEPS ?= $(HOME)/Documents/Coding/Husk/build/ios-arm64/sysroot
@@ -94,6 +95,22 @@ jobs:
       - name: Build Husk's on-device pairing library
         working-directory: Husk
         run: bash scripts/build_rppairing_ios.sh
+
+      - name: Check out StikJIT source
+        uses: actions/checkout@v4
+        with:
+          repository: StikDebug/StikJIT
+          path: StikJIT
+
+      - name: Build StikJIT with the selected Xcode
+        working-directory: StikJIT
+        run: |
+          set -euxo pipefail
+          xcodegen generate
+          xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=NO CODE_SIGNING_ALLOWED=NO
+          xcodebuild -create-xcframework -framework build/StikJIT.xcarchive/Products/Library/Frameworks/StikJIT.framework -output StikJIT.xcframework
+          rm -rf ../Husk/src/app/Frameworks/StikJIT.xcframework
+          ditto StikJIT.xcframework ../Husk/src/app/Frameworks/StikJIT.xcframework
 
       - name: Copy prebuilt deps into Henge
         working-directory: Henge
