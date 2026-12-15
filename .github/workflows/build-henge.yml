@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     concurrency:
-      group: henge-ipa-main
+      group: henge-ipa-${{ github.sha }}
       cancel-in-progress: false
     steps:
       - name: Check out Henge
@@ -39,6 +39,7 @@ jobs:
       - name: Install build tools
         run: |
           set -euxo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1
           brew install xcodegen meson ninja pkg-config
           rustup target add aarch64-apple-ios || true
       - name: Fetch Husk sources
