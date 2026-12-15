@@ -54,10 +54,8 @@ targets:
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"
           - "@executable_path/Frameworks"
-        HEADER_SEARCH_PATHS:
-          - "$(SRCROOT)/../core"
-          - "$(SRCROOT)/../host"
-          - "$(SRCROOT)/../devices"
+        OTHER_CFLAGS: "$(inherited) -iquote $(SRCROOT)/../core -iquote $(SRCROOT)/../host -iquote $(SRCROOT)/../devices"
+        OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -iquote -Xcc $(SRCROOT)/../host"
         LIBRARY_SEARCH_PATHS:
           - "$(inherited)"
           - "$(SRCROOT)/../build/ios"
