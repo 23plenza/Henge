@@ -5,6 +5,8 @@ struct MacSettingsView: View {
     @ObservedObject private var machines = Machines.shared
     @Environment(\.dismiss) private var dismiss
     @State private var mac: VirtualMac
+    @State private var confirmGrowth = false
+    @State private var growthStatus = ""
     @State private var confirmDelete = false
     @State private var movingExport = false
     @State private var askingAboutAccount = false
@@ -218,6 +220,17 @@ struct MacSettingsView: View {
                 .padding(17)
                 .deskCard()
 
+                if mac.diskBytes < (128 << 30) {
+                    Button("Expand disk to 128 GiB…") { confirmGrowth = true }
+                        .padding()
+                        .confirmationDialog("Shut macOS down completely and export a backup first. APFS may need separate resizing.",
+                                            isPresented: $confirmGrowth, titleVisibility: .visible) {
+                            Button("Expand a clone and keep the original") { expandDisk() }
+                            Button("Cancel", role: .cancel) {}
+                        }
+                }
+                if !growthStatus.isEmpty { Text(growthStatus).padding() }
+
                 DeskHeading("Manage")
                 manage
             }
@@ -300,6 +313,22 @@ struct MacSettingsView: View {
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
+    }
+
+    private func expandDisk() {
+        guard !InstantResume.hasSave(for: mac), !Installer.shared.busy,
+              machines.exporting == nil, machines.importing == nil, !Autopilot.enabled else {
+            growthStatus = "Finish transfers and installation, resume any saved session and shut down macOS first."
+            return
+        }
+        let backup = mac.directory.appendingPathComponent("disk.before128.img")
+        guard henge_expand_disk(mac.disk.path, backup.path) == 1 else {
+            growthStatus = "Could not expand. Check the GPT layout, free space, clone support and existing backup."
+            return
+        }
+        mac.diskBytes = 128 << 30
+        save()
+        growthStatus = "128 GiB disk. Original kept as disk.before128.img. Check diskutil list and diskutil apfs list inside macOS."
     }
 
     private func save() {

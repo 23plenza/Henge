@@ -205,11 +205,12 @@ final class Installer: NSObject, ObservableObject {
         try fm.copyItem(at: rom, to: mac.rom)
         guard fm.createFile(atPath: mac.disk.path, contents: nil) else { throw message("Cannot create the disk.") }
         let h = try FileHandle(forWritingTo: mac.disk)
-        try h.truncate(atOffset: UInt64(mac.diskBytes)) // sparse: blocks are only used as macOS writes them
+        try h.truncate(atOffset: UInt64(128) << 30) // sparse: blocks are only used as macOS writes them
         try h.close()
         guard henge_make_aux(mac.aux.path) == 0 else { throw message("Cannot create the auxiliary storage.") }
         let info: [String: Any] = ["name": name, "ecid": ecid, "seed": 0, "ramMB": ramMB]
         try JSONSerialization.data(withJSONObject: info).write(to: mac.directory.appendingPathComponent("machine.json"))
+        mac.diskBytes = 128 << 30
         HengeLog.log("install", "new machine \(name): ECID \(ecid), 128 GiB disk")
         return mac
     }

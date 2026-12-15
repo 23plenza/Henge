@@ -1,0 +1,10 @@
+Linux
+make: xcrun: No such file or directory
+xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 -isysroot  -std=c11 -Wall -Wextra -O2 -g -Icore -Ihost -Idevices -I/home/agent/Documents/Coding/Husk/build/ios-arm64/sysroot/include/slirp -c core/classify.c -o build/ios/core/classify.o
+make: xcrun: No such file or directory
+make: *** [Makefile:161: build/ios/core/classify.o] Error 127
+/workspace/scratch/7e6784b34701/Henge/ios/scripts/fetch_deps.sh:11: command not found: ditto
+512 64 -> 128 GiB, CRC, payload, repeat refusal OK
+512 corrupt mirror rejected
+4096 64 -> 128 GiB, CRC, payload, repeat refusal OK
+4096 corrupt mirror rejected

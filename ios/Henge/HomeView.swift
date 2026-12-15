@@ -2,7 +2,30 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Your Mac as you left it, and one big button.
+@MainActor
 struct HomeView: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var path = NavigationPath()
+    private static var started = false
+    @State private var pending = true
+    @State private var deadline = ContinuousClock.now.advanced(by: .seconds(20))
+
+    private func launch(_ target: VirtualMac) {
+        guard running == nil, JITBootstrap.ready else { return }
+        Self.started = true
+        pending = false
+        running = target
+    }
+
+    private func checkLaunch() {
+        guard pending, !Self.started, !Autopilot.enabled, running == nil, phase == .active,
+              tab == .macs, path.isEmpty, !picking, !showMacApps, !jit.showSetup,
+              !installer.busy, machines.importing == nil, machines.exporting == nil,
+              !Device.chipTooOld, ContinuousClock.now >= deadline,
+              let target = mac else { return }
+        launch(target)
+    }
+
     @ObservedObject private var machines = Machines.shared
     @ObservedObject private var jit = JITCoordinator.shared
     @ObservedObject private var installer = Installer.shared
@@ -21,13 +44,16 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
                     notices
                     if let mac {
-                        MacHero(mac: mac, jitReady: jitReady, start: { running = mac }, turnOnJIT: { jit.enable() },
+                        MacHero(mac: mac, jitReady: jitReady, start: { launch(mac) }, turnOnJIT: { jit.enable() },
                                 jitNote: jitReady ? nil : (JITBootstrap.lastFailure ?? jit.automaticDescription))
+                        if pending && !Self.started && !Autopilot.enabled {
+                            Button("Cancel automatic start (20s, waits for JIT)") { pending = false }
+                        }
                         HStack(spacing: 10) {
                             FactTile(title: "Disk", value: ByteText.string(UInt64(max(mac.bytesUsed, 0))))
                             FactTile(title: "Last used", value: mac.lastUsedText)
@@ -60,9 +86,13 @@ struct HomeView: View {
                 if case let .success(url) = result { machines.importFolder(url) }
             }
             .sheet(isPresented: $showMacApps) { MacAppsView() }
-            .task {
+            .onChange(of: path.count) { if !path.isEmpty { pending = false } }
+            .onChange(of: tab) { if tab != .macs { pending = false } }
+            .onChange(of: running) { if running != nil { pending = false } }
+            .task { @MainActor in
                 while !Task.isCancelled { // the region may be claimed after a hand-off to StikDebug
                     jitReady = JITBootstrap.ready
+                    checkLaunch()
                     try? await Task.sleep(nanoseconds: 1_000_000_000)
                 }
             }
