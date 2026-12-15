@@ -105,7 +105,12 @@ jobs:
 
       - name: Package Henge.ipa
         working-directory: Henge
-        run: zsh ios/scripts/package_ipa.sh
+        run: |
+          unset CPATH CPLUS_INCLUDE_PATH C_INCLUDE_PATH OBJC_INCLUDE_PATH SDKROOT MACOSX_DEPLOYMENT_TARGET
+          zsh ios/scripts/package_ipa.sh || {
+            grep -n -B 25 -A 8 -E "fatal error:|: error:" ios/build/DerivedData.buildlog || true
+            exit 1
+          }
 
       - name: Verify IPA structure, signature and architecture
         run: |
