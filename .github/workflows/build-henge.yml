@@ -55,7 +55,8 @@ jobs:
         run: |
           set -euxo pipefail
           xcodegen generate
-          xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=NO CODE_SIGNING_ALLOWED=NO
+          xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=YES CODE_SIGNING_ALLOWED=NO
+          find build/StikJIT.xcarchive/Products/Library/Frameworks/StikJIT.framework/Modules -name '*.swiftinterface' -exec sed -i '' 's/StikJIT\.//g' {} +
           xcodebuild -create-xcframework -framework build/StikJIT.xcarchive/Products/Library/Frameworks/StikJIT.framework -output StikJIT.xcframework
           rm -rf ../Husk/src/app/Frameworks/StikJIT.xcframework
           ditto StikJIT.xcframework ../Husk/src/app/Frameworks/StikJIT.xcframework
