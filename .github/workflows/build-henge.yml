@@ -88,8 +88,11 @@ jobs:
         run: |
           set -euxo pipefail
           xcodegen generate
-          xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=YES CODE_SIGNING_ALLOWED=NO
+          xcodebuild archive -scheme StikJIT -destination 'generic/platform=iOS' -archivePath build/StikJIT BUILD_LIBRARY_FOR_DISTRIBUTION=YES 'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -alias-module-names-in-module-interface' CODE_SIGNING_ALLOWED=NO
           xcodebuild -create-xcframework -framework build/StikJIT.xcarchive/Products/Library/Frameworks/StikJIT.framework -output StikJIT.xcframework
+          module="StikJIT.xcframework/ios-arm64/StikJIT.framework/Modules/StikJIT.swiftmodule/arm64-apple-ios.swiftinterface"
+          test -f "$module"
+          xcrun swift-frontend -typecheck-module-from-interface "$module" -module-name StikJIT -target arm64-apple-ios17.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)"
           rm -rf ../Husk/src/app/Frameworks/StikJIT.xcframework
           ditto StikJIT.xcframework ../Husk/src/app/Frameworks/StikJIT.xcframework
 
